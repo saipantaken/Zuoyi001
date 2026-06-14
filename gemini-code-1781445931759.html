@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>直播间心跳炸弹 0-500 (雷达预警版)</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; text-align: center; background-color: #2c3e50; color: white; margin-top: 50px; transition: background-color 0.3s; }
+        .container { background-color: #34495e; max-width: 500px; margin: auto; padding: 30px; border-radius: 15px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); transition: box-shadow 0.3s; }
+        h1 { color: #f1c40f; }
+        .range { font-size: 40px; font-weight: bold; color: #2ecc71; margin: 20px 0; }
+        input { font-size: 24px; padding: 10px; width: 150px; text-align: center; border-radius: 5px; border: none; outline: none; }
+        button { font-size: 24px; padding: 10px 20px; background-color: #e74c3c; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #c0392b; }
+        .message { margin-top: 20px; font-size: 24px; font-weight: bold; min-height: 35px; transition: color 0.3s; }
+        .history { margin-top: 20px; text-align: left; background: #2c3e50; padding: 10px; border-radius: 5px; height: 150px; overflow-y: auto; color: #bdc3c7;}
+        .restart-btn { background-color: #3498db; margin-top: 20px; font-size: 16px; }
+        
+        /* 增加一个预警时的屏幕闪烁动画效果 */
+        @keyframes warningPulse {
+            0% { box-shadow: 0 0 20px #e67e22; }
+            50% { box-shadow: 0 0 50px #e67e22; }
+            100% { box-shadow: 0 0 20px #e67e22; }
+        }
+        .warning-glow { animation: warningPulse 1s infinite; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="gameContainer">
+    <h1>💣 终极心跳炸弹 💣</h1>
+    <div class="range">当前范围：<span id="minVal">0</span> ~ <span id="maxVal">500</span></div>
+    
+    <input type="number" id="guessInput" placeholder="输入数字" min="0" max="500">
+    <button onclick="makeGuess()">猜！</button>
+    
+    <div class="message" id="msg">游戏开始！谁能踩中大奖？</div>
+    <button class="restart-btn" onclick="initGame()">重新开始新一局</button>
+
+    <div class="history" id="historyLog">
+        <div>-- 历史记录 --</div>
+    </div>
+</div>
+
+<script>
+    let min = 0, max = 500;
+    let grandPrize = 0;
+    let hostBombs = [], playerBombs = [];
+    let isGameOver = false;
+
+    // 设定危险距离阈值：差值在这个以内就会触发橙色预警
+    const DANGER_ZONE = 5; 
+
+    function getRandomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function initGame() {
+        min = 0; max = 500;
+        hostBombs = []; playerBombs = [];
+        isGameOver = false;
+
+        // 生成10个区间的惩罚雷
+        for (let i = 0; i < 10; i++) {
+            let start = i * 50;
+            let end = (i === 9) ? 500 : (i * 50 + 49); 
+            
+            let hostBomb = getRandomInt(start, end);
+            let playerBomb = getRandomInt(start, end);
+            while (playerBomb === hostBomb) { playerBomb = getRandomInt(start, end); } 
+            
+            hostBombs.push(hostBomb);
+            playerBombs.push(playerBomb);
+        }
+
+        // 生成终极大奖
+        do { grandPrize = getRandomInt(0, 500); } 
+        while (hostBombs.includes(grandPrize) || playerBombs.includes(grandPrize));
+
+        updateUI();
+        document.getElementById("msg").innerText = "游戏已重置，开始你的表演！";
+        document.getElementById("msg").style.color = "white";
+        document.getElementById("gameContainer").classList.remove("warning-glow");
+        document.getElementById("historyLog").innerHTML = "<div>-- 历史记录 --</div>";
+        document.getElementById("guessInput").value = "";
+    }
+
+    function updateUI() {
+        document.getElementById("minVal").innerText = min;
+        document.getElementById("maxVal").innerText = max;
+    }
+
+    function logHistory(text) {
+        let logDiv = document.getElementById("historyLog");
+        logDiv.innerHTML += `<div>${text}</div>`;
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    function makeGuess() {
+        if (isGameOver) return;
+        let input = document.getElementById("guessInput").value;
+        let guess = parseInt(input);
+        let msgEl = document.getElementById("msg");
+        let containerEl = document.getElementById("gameContainer");
+
+        if (isNaN(guess) || guess <= min || guess >= max) {
+            msgEl.innerText = "请输入范围内的有效数字！";
+            return;
+        }
+
+        // 每次猜数字先移除之前的特效
+        containerEl.classList.remove("warning-glow");
+
+        // 判定逻辑
+        if (guess === grandPrize) {
+            msgEl.innerText = "🎉 砰！恭喜踩中终极大奖！ 🎉";
+            msgEl.style.color = "#f1c40f";
+            logHistory(`猜了 ${guess} -> 🎁 赢取大奖！`);
+            isGameOver = true;
+            return;
+        } 
+        
+        let isBomb = false;
+        if (hostBombs.includes(guess)) {
+            msgEl.innerText = "💥 踩雷了！惩罚主播！ 💥";
+            msgEl.style.color = "#e74c3c";
+            logHistory(`猜了 ${guess} -> 💣 主播受罚`);
+            isBomb = true;
+        } else if (playerBombs.includes(guess)) {
+            msgEl.innerText = "💥 踩雷了！惩罚玩家！ 💥";
+            msgEl.style.color = "#e74c3c";
+            logHistory(`猜了 ${guess} -> 💣 玩家受罚`);
+            isBomb = true;
+        } else {
+            // 安全情况下，检查是否距离炸弹太近（触发预警）
+            let minDiff = 500;
+            let allBombs = hostBombs.concat(playerBombs);
+            for (let bomb of allBombs) {
+                let diff = Math.abs(guess - bomb);
+                if (diff < minDiff) { minDiff = diff; }
+            }
+
+            if (minDiff <= DANGER_ZONE) {
+                msgEl.innerText = "⚠️ 滴滴滴！探测仪亮红灯，附近有雷！ ⚠️";
+                msgEl.style.color = "#e67e22"; // 亮橙色
+                containerEl.classList.add("warning-glow"); // 添加外发光闪烁特效
+                logHistory(`猜了 ${guess} -> ⚠️ 危险警告`);
+            } else {
+                msgEl.innerText = "安全！继续缩小范围。";
+                msgEl.style.color = "#2ecc71"; // 安全绿色
+                logHistory(`猜了 ${guess} -> 安全`);
+            }
+        }
+
+        // 缩小范围
+        if (guess < grandPrize) { min = guess; } 
+        else { max = guess; }
+        
+        updateUI();
+        document.getElementById("guessInput").value = "";
+    }
+
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
